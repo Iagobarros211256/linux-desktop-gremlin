@@ -205,3 +205,17 @@ def test_fechar_o_gremlin_libera_o_socket(gremlin, ipc_path):
     gremlin.close_app()
     assert not os.path.exists(ipc_path)
     gremlin.close_timer.stop()
+
+
+def test_balao_mede_a_cauda_no_sprite_do_personagem(gremlin):
+    from src import sprite_manager
+    from src.assistant import bubble
+
+    gremlin.open_ask_window()
+    m = settings.SpriteMap
+    esperado = bubble.medir_encaixe(
+        sprite_manager.get(m.Idle).toImage(), m.FrameWidth, m.FrameHeight,
+        m.SpriteColumn, settings.FrameCounts.Idle)
+    assert gremlin.ask_window._encaixe == esperado
+    assert esperado != bubble.ENCAIXE_PADRAO or settings.Settings.StartingChar in ("iago-gremlin", "mambo")
+    gremlin.ask_window.close()

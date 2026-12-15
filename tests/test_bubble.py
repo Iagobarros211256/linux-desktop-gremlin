@@ -168,3 +168,112 @@ def test_esconder_pelo_esc_nao_cancela(qapp, balao_ancorado):
     girar(400)
     assert not w.isVisible()
     assert w.client.cancelamentos == 0
+
+
+# --- encaixe da cauda medido no sprite -------------------------------------------------
+
+import json
+from pathlib import Path
+
+from PySide6.QtGui import QColor, QImage, QPainter
+
+from src.assistant.bubble import ENCAIXE_PADRAO, ENCOSTO, Encaixe, medir_encaixe
+
+SPRITESHEET = Path(__file__).resolve().parent.parent / "spritesheet"
+PERSONAGENS = sorted(p.name for p in SPRITESHEET.iterdir() if (p / "sprite-map.json").exists())
+
+
+def folha(quadros, largura=100, altura=100, colunas=2):
+    """Folha transparente; cada quadro é (topo, base) do retângulo desenhado no centro."""
+    linhas = (len(quadros) + colunas - 1) // colunas
+    img = QImage(largura * colunas, altura * linhas, QImage.Format.Format_ARGB32)
+    img.fill(QColor(0, 0, 0, 0))
+    p = QPainter(img)
+    for i, desenho in enumerate(quadros):
+        if desenho is None:
+            continue
+        topo, base = desenho
+        fx, fy = (i % colunas) * largura, (i // colunas) * altura
+        p.fillRect(fx + 30, fy + topo, 40, base - topo + 1, QColor("red"))
+    p.end()
+    return img
+
+
+def test_encaixe_pega_a_cabeca_mais_alta_e_o_pe_mais_baixo():
+    # Quadro 0: desenho de 20 a 79. Quadro 1 (a cabeça sobe): 10 a 69.
+    e = medir_encaixe(folha([(20, 79), (10, 69)]), 100, 100, 2, 2)
+    assert e == Encaixe(cima=10 + ENCOSTO, baixo=(99 - 79) + ENCOSTO)
+
+
+def test_encaixe_ignora_quadro_vazio_no_centro():
+    e = medir_encaixe(folha([None, (40, 90)]), 100, 100, 2, 2)
+    assert e == Encaixe(cima=40 + ENCOSTO, baixo=(99 - 90) + ENCOSTO)
+
+
+def test_encaixe_ignora_desenho_fora_da_faixa_da_cauda():
+    img = QImage(100, 100, QImage.Format.Format_ARGB32)
+    img.fill(QColor(0, 0, 0, 0))
+    p = QPainter(img)
+    p.fillRect(0, 5, 20, 20, QColor("red"))  # uma orelha lá no canto, longe da cauda
+    p.fillRect(30, 50, 40, 30, QColor("red"))
+    p.end()
+    assert medir_encaixe(img, 100, 100, 1, 1).cima == 50 + ENCOSTO
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        (QImage(), 100, 100, 2, 2),  # folha não carregou
+        (folha([None, None]), 100, 100, 2, 2),  # nada no centro
+        (folha([(20, 79)]), 100, 100, 2, 0),  # frame-count zerado
+        (folha([(20, 79)]), 0, 100, 2, 1),
+    ],
+)
+def test_encaixe_sem_medida_usa_o_padrao(args):
+    assert medir_encaixe(*args) == ENCAIXE_PADRAO
+
+
+def test_encaixe_para_numa_folha_menor_que_o_frame_count():
+    # frame-count diz 10, a folha só tem 2 quadros: mede os 2 e para.
+    e = medir_encaixe(folha([(20, 79), (30, 79)]), 100, 100, 2, 10)
+    assert e.cima == 20 + ENCOSTO
+
+
+def medir_personagem(nome):
+    d = SPRITESHEET / nome
+    sm = json.loads((d / "sprite-map.json").read_text())
+    fc = json.loads((d / "frame-count.json").read_text())
+    img = QImage(str(d / sm["Idle"]))
+    return medir_encaixe(img, sm["FrameWidth"], sm["FrameHeight"], sm.get("SpriteColumn", 5), fc["Idle"]), sm
+
+
+@pytest.mark.parametrize("nome", PERSONAGENS)
+def test_encaixe_de_cada_personagem_e_plausivel(qapp, nome):
+    # Roda em todos os personagens da pasta, inclusive os que forem chegando.
+    e, sm = medir_personagem(nome)
+    assert e != ENCAIXE_PADRAO or nome in ("iago-gremlin", "mambo")  # mediu de verdade
+    assert ENCOSTO <= e.cima < sm["FrameHeight"] // 2  # a cabeça está na metade de cima
+    assert ENCOSTO <= e.baixo < sm["FrameHeight"] // 2
+
+
+def test_encaixe_medido_bate_com_a_calibracao_a_mao(qapp):
+    # O SOBREPOSICAO=18 foi calibrado olhando o iago-gremlin (= sprites da mambo).
+    assert medir_personagem("mambo")[0].cima == SOBREPOSICAO
+
+
+def test_posicionar_usa_o_encaixe():
+    e = Encaixe(cima=60, baixo=25)
+    p = posicionar(440, 330, GREMLIN, TELA, e)
+    assert ponta_global(p, 330)[1] == GREMLIN[1] + 60
+
+    p = posicionar(440, 330, (800, 40, 300, 300), TELA, e)  # sem espaço em cima
+    assert not p.cauda_embaixo
+    assert p.y == 40 + 300 - 25
+
+
+def test_ancorar_com_encaixe_desce_o_balao(qapp, balao_ancorado):
+    w, alvo = balao_ancorado
+    antes = posicao_do_balao(w)
+    w.ancorar_em(alvo, Encaixe(cima=SOBREPOSICAO + 40, baixo=SOBREPOSICAO))
+    qapp.processEvents()
+    assert posicao_do_balao(w) == (antes[0], antes[1] + 40)

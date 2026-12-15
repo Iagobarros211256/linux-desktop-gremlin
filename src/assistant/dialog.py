@@ -41,6 +41,7 @@ class AskWindow(QQuickView):
         self.ctl.fase_mudou.connect(self.fase_mudou)
         self.ctl.fechamentoConcluido.connect(self.hide)
         self._alvo: QWidget | None = None
+        self._encaixe = bubble.ENCAIXE_PADRAO
         # O SizeViewToRootObject redimensiona a janela no ciclo seguinte e,
         # nesse caminho, um resizeEvent sobrescrito em Python não é chamado.
         # Os sinais de tamanho da QWindow disparam sempre.
@@ -88,11 +89,16 @@ class AskWindow(QQuickView):
     def _mudar_fase(self, fase: Fase, status: str | None = None) -> None:
         self.ctl._mudar_fase(fase, status)
 
-    def ancorar_em(self, alvo: QWidget) -> None:
-        """Passa a ficar em cima de `alvo` (o Gremlin) e segui-lo."""
+    def ancorar_em(self, alvo: QWidget, encaixe: bubble.Encaixe = bubble.ENCAIXE_PADRAO) -> None:
+        """Passa a ficar em cima de `alvo` (o Gremlin) e segui-lo.
+
+        `encaixe` diz onde a cauda encosta no desenho desse personagem
+        (bubble.medir_encaixe); sem ele, vale a calibração fixa.
+        """
         if self._alvo is not None:
             self._alvo.removeEventFilter(self)
         self._alvo = alvo
+        self._encaixe = encaixe
         alvo.installEventFilter(self)
         self._reposicionar()
 
@@ -129,6 +135,7 @@ class AskWindow(QQuickView):
             largura, altura,
             (g.x(), g.y(), g.width(), g.height()),
             (tela.x(), tela.y(), tela.width(), tela.height()),
+            self._encaixe,
         )
         self.ctl.definir_cauda(pos.cauda_x, pos.cauda_embaixo)
         self.setPosition(pos.x - MARGEM, pos.y - MARGEM)
