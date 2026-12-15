@@ -219,3 +219,88 @@ def test_balao_mede_a_cauda_no_sprite_do_personagem(gremlin):
     assert gremlin.ask_window._encaixe == esperado
     assert esperado != bubble.ENCAIXE_PADRAO
     gremlin.ask_window.close()
+
+
+# --- arrastar durante a dança ------------------------------------------------------
+
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
+
+
+def mouse(w, tipo, botao, global_pos):
+    """Evento de mouse direto no Gremlin, como o Qt entregaria."""
+    botoes = Qt.MouseButton.NoButton if tipo == QEvent.Type.MouseButtonRelease else botao
+    local = QPointF(global_pos[0] - w.x(), global_pos[1] - w.y())
+    ev = QMouseEvent(tipo, local, QPointF(*global_pos), botao, botoes, Qt.KeyboardModifier.NoModifier)
+    {QEvent.Type.MouseButtonPress: w.mousePressEvent,
+     QEvent.Type.MouseMove: w.mouseMoveEvent,
+     QEvent.Type.MouseButtonRelease: w.mouseReleaseEvent}[tipo](ev)
+
+
+ESQ, DIR = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton
+
+
+def arrastar(w, de, para, soltar=True):
+    mouse(w, QEvent.Type.MouseButtonPress, ESQ, de)
+    mouse(w, QEvent.Type.MouseMove, ESQ, para)
+    if soltar:
+        mouse(w, QEvent.Type.MouseButtonRelease, ESQ, para)
+
+
+def dancando(w):
+    w.monitor._is_music = True
+    w._dancar()
+    assert w.current_state == State.EMOTE
+
+
+def test_arrastar_interrompe_a_danca_e_ela_volta_a_dancar(gremlin):
+    gremlin.move(100, 100)
+    dancando(gremlin)
+
+    arrastar(gremlin, (150, 150), (450, 250), soltar=False)
+    assert gremlin.current_state == State.GRAB
+    assert (gremlin.x(), gremlin.y()) == (400, 200)
+
+    mouse(gremlin, QEvent.Type.MouseButtonRelease, ESQ, (450, 250))
+    assert gremlin.current_state == State.EMOTE  # voltou a dançar
+    assert not gremlin.emote_duration_timer.isActive()  # e não para sozinha
+
+
+def test_clique_direito_continua_bloqueado_na_danca(gremlin):
+    dancando(gremlin)
+    mouse(gremlin, QEvent.Type.MouseButtonPress, DIR, (150, 150))
+    assert gremlin.current_state == State.EMOTE
+
+
+def test_emote_curto_continua_bloqueando_o_arrasto(gremlin):
+    gremlin.set_state(State.EMOTE)  # emote comum, sem música
+    mouse(gremlin, QEvent.Type.MouseButtonPress, ESQ, (150, 150))
+    assert gremlin.current_state == State.EMOTE
+
+
+def test_musica_para_durante_o_arrasto_ela_nao_volta_a_dancar(gremlin):
+    gremlin.move(100, 100)
+    dancando(gremlin)
+    arrastar(gremlin, (150, 150), (300, 300), soltar=False)
+    gremlin.monitor._is_music = False
+    gremlin._queue_music_reaction(False)
+    tick(gremlin)
+    assert gremlin.current_state == State.GRAB
+
+    mouse(gremlin, QEvent.Type.MouseButtonRelease, ESQ, (300, 300))
+    assert gremlin.current_state in (State.IDLE, State.HOVER)
+
+
+def test_musica_comeca_durante_o_arrasto_espera_soltar(gremlin):
+    gremlin.move(100, 100)
+    arrastar(gremlin, (150, 150), (300, 300), soltar=False)
+    gremlin.monitor._is_music = True
+    gremlin._queue_music_reaction(True)
+    tick(gremlin)
+    assert gremlin.current_state == State.GRAB  # não larga ela no meio do caminho
+
+    mouse(gremlin, QEvent.Type.MouseMove, ESQ, (350, 300))
+    assert gremlin.x() == 300  # ainda arrastando
+
+    mouse(gremlin, QEvent.Type.MouseButtonRelease, ESQ, (350, 300))
+    assert gremlin.current_state == State.EMOTE

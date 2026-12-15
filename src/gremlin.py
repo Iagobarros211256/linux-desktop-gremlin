@@ -371,9 +371,10 @@ class GremlinWindow(QWidget):
             self._music_pending = None
             if is_music:
                 print("[Gremlin] Musica detectada!")
-                self._silent_emote = True
-                self.emote_duration_timer.stop()  # nao sai do emote automaticamente
-                self.set_state(State.EMOTE)
+                # Sendo arrastada: trocar para EMOTE agora largaria ela no meio
+                # do caminho. mouseReleaseEvent começa a dança ao soltar.
+                if self.current_state != State.GRAB:
+                    self._dancar()
             else:
                 print("[Gremlin] Musica parou!")
                 if self.current_state == State.EMOTE:
@@ -557,9 +558,7 @@ class GremlinWindow(QWidget):
         self._assist_anim = None
         if self.monitor._is_music:
             # A música começou (ou continuou) durante a pergunta: volta a dançar.
-            self._silent_emote = True
-            self.set_state(State.EMOTE)
-            self.emote_duration_timer.stop()
+            self._dancar()
         else:
             self.set_state(State.IDLE)
         self.reset_idle_timer()
@@ -658,6 +657,19 @@ class GremlinWindow(QWidget):
             print(f"Warning: Could not set emote timer. Error: {e}")
             self.emote_timer.stop()
 
+    def _dancar(self):
+        """Dança da música: EMOTE silencioso que só acaba quando a música para.
+
+        O set_state(EMOTE) liga o emote_duration_timer, por isso ele é parado
+        depois, não antes.
+        """
+        self._silent_emote = True
+        self.set_state(State.EMOTE)
+        self.emote_duration_timer.stop()
+
+    def _dancando(self) -> bool:
+        return self.current_state == State.EMOTE and self.monitor._is_music
+
     def emote_timer_tick(self):
         """ Fires when the emote timer is up. """
         # only trigger if no active interaction is happening
@@ -672,9 +684,7 @@ class GremlinWindow(QWidget):
         if self.current_state == State.EMOTE:
             # se musica ainda tocando, continua dancando
             if self.monitor._is_music:
-                self._silent_emote = True
-                self.emote_duration_timer.stop()
-                self.set_state(State.EMOTE)
+                self._dancar()
                 return
             if self.underMouse():
                 self.set_state(State.HOVER)
@@ -685,8 +695,13 @@ class GremlinWindow(QWidget):
     # --- @! Event Handlers (Mouse) ------------------------------------------------------
 
     def mousePressEvent(self, event):
-        # Temporarily disable mouse press when emoting and while the character is playing the outro
-        if self.current_state in [State.EMOTE, State.OUTRO]:
+        # Temporarily disable mouse press when emoting and while the character is playing the outro.
+        # Exceção: a dança da música dura a música inteira, então arrastar (botão
+        # esquerdo) pode interrompê-la; ao soltar, ela volta a dançar. O emote
+        # curto e o clique direito durante a dança continuam bloqueados.
+        arrastando_da_danca = (self._dancando()
+                               and event.button() == Qt.MouseButton.LeftButton)
+        if self.current_state in [State.EMOTE, State.OUTRO] and not arrastando_da_danca:
             return
 
         # ...otherwise, reset the idle timer. Since a click event is an interaction of
@@ -711,6 +726,9 @@ class GremlinWindow(QWidget):
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             if self.current_state == State.GRAB:
+                if self.monitor._is_music:
+                    self._dancar()  # a música continua: volta a dançar
+                    return
                 # transition to Hover or Idle when dropped
                 self.set_state(State.HOVER if self.underMouse()
                                else State.IDLE)
