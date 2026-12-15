@@ -21,7 +21,7 @@ CAUDA_LARGURA = 42
 MARGEM_TELA = 6  # o balão nunca encosta na borda da tela
 # Quanto a ponta da cauda invade o retângulo do Gremlin quando não dá
 # para medir o sprite (ver medir_encaixe). Era o valor fixo, calibrado à
-# mão no iago-gremlin.
+# mão na mambo.
 SOBREPOSICAO = 18
 # Quanto a ponta entra no desenho depois de achar a cabeça: sem isso
 # sobra uma fresta de antialias e a cauda parece flutuar. Com 3 a

@@ -1,4 +1,4 @@
-"""Remonta as spritesheets do iago-gremlin para caberem numa textura de GPU.
+"""Remonta as spritesheets da mambo para caberem numa textura de GPU.
 
 QML (Qt Quick) e Godot desenham na GPU, e GPU tem limite de tamanho de
 textura (16384 px na maioria, incluindo a RX 580). A idle.png original
@@ -20,7 +20,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtGui import QGuiApplication, QImage, QPainter  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
-ORIGEM = RAIZ / "spritesheet" / "iago-gremlin"
+ORIGEM = RAIZ / "spritesheet" / "mambo"
 DESTINO = Path(__file__).resolve().parent / "sprites"
 COLUNAS = 10
 LIMITE_GPU = 16384

@@ -5,7 +5,7 @@ animação de uma fase é mudar uma linha aqui, sem mexer na máquina de
 estados.
 
 As animações usam as chaves do sprite-map.json ("Grab", "Emote"...).
-Para o iago-gremlin:
+Para a mambo:
   Grab  = mão na cabeça, bochecha inflada   -> pensando
   Emote = animada, acenando                 -> resposta pronta
   Poke  = vira de costas e volta            -> procurei e não achei

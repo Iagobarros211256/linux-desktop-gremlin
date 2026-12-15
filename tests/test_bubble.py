@@ -251,13 +251,13 @@ def medir_personagem(nome):
 def test_encaixe_de_cada_personagem_e_plausivel(qapp, nome):
     # Roda em todos os personagens da pasta, inclusive os que forem chegando.
     e, sm = medir_personagem(nome)
-    assert e != ENCAIXE_PADRAO or nome in ("iago-gremlin", "mambo")  # mediu de verdade
+    assert e != ENCAIXE_PADRAO  # mediu de verdade
     assert ENCOSTO <= e.cima < sm["FrameHeight"] // 2  # a cabeça está na metade de cima
     assert ENCOSTO <= e.baixo < sm["FrameHeight"] // 2
 
 
 def test_encaixe_medido_bate_com_a_calibracao_a_mao(qapp):
-    # O SOBREPOSICAO=18 foi calibrado olhando o iago-gremlin (= sprites da mambo).
+    # O SOBREPOSICAO=18 foi calibrado à mão olhando estes sprites.
     assert medir_personagem("mambo")[0].cima == SOBREPOSICAO
 
 

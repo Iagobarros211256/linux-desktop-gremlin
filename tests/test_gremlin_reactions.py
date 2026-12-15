@@ -217,5 +217,5 @@ def test_balao_mede_a_cauda_no_sprite_do_personagem(gremlin):
         sprite_manager.get(m.Idle).toImage(), m.FrameWidth, m.FrameHeight,
         m.SpriteColumn, settings.FrameCounts.Idle)
     assert gremlin.ask_window._encaixe == esperado
-    assert esperado != bubble.ENCAIXE_PADRAO or settings.Settings.StartingChar in ("iago-gremlin", "mambo")
+    assert esperado != bubble.ENCAIXE_PADRAO
     gremlin.ask_window.close()

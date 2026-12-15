@@ -9,7 +9,6 @@ Original project: https://github.com/iluvgirlswithglasses/linux-desktop-gremlin
 
 Modifications:
 - Custom character system (spritesheet-based)
-- Added iago-gremlin character
 - Expanded sound and animation sets
 - Click-through mode (gremlin stays on screen while gaming, fully transparent to input)
 - System event reactions via `src/system_monitor.py`:
